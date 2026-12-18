@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPTV internet speed and data calculator</title>
+<meta name="description" content="Free calculator: the steady internet speed a home needs for IPTV, and the data it uses an hour and a month, by screens, 4K and hours a day.">
+<link rel="canonical" href="https://screenmbps.github.io/iptv-speed-calculator/">
+<style>
+  :root { --text: #1a1a1a; --muted: #555; --rule: #d9d9d9; --accent: #c40000; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); background: #fff; }
+  main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 .5rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .5rem; }
+  p { margin: 0 0 1rem; }
+  a { color: inherit; }
+  form { margin: 2rem 0; padding: 1.25rem; border: 1px solid var(--rule); border-radius: 8px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; }
+  legend { font-weight: 600; padding: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: .75rem; }
+  @media (min-width: 40rem) { .grid { grid-template-columns: repeat(6, 1fr); } }
+  .grid label { position: relative; display: block; padding: .75rem; border: 1px solid var(--rule); border-radius: 6px; font-weight: 600; cursor: pointer; }
+  .grid label:hover { border-color: var(--text); }
+  .grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .grid label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .grid label:has(:focus-visible) { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+  .grid label:has(:disabled) { opacity: .5; cursor: not-allowed; }
+  dl { display: grid; gap: .75rem 1.5rem; margin: 0; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+  @media (min-width: 40rem) { dl { grid-template-columns: max-content 1fr; } }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+  .big { font-size: 2rem; line-height: 1; font-weight: 700; }
+  .muted { color: var(--muted); font-size: 1rem; }
+  code { font-size: .95em; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<main>
+  <h1>IPTV internet speed and data calculator</h1>
+  <p>Pick how many screens play at the same time, how many of them show 4K, and how many hours a day. You get the steady speed to look for and the data used.</p>
+
+  <form aria-label="Internet speed calculator" onsubmit="return false">
+    <fieldset><legend>Screens playing at the same time</legend><div class="grid" id="screens"></div></fieldset>
+    <fieldset><legend>How many of them show 4K</legend><div class="grid" id="uhd"></div></fieldset>
+    <fieldset><legend>Hours of TV a day</legend><div class="grid" id="hours"></div></fieldset>
+    <dl aria-live="polite">
+      <dt>Steady speed to look for</dt><dd><span class="big" id="mbps"></span> or more</dd>
+      <dt>Data used an hour</dt><dd id="hour"></dd>
+      <dt>Data used a month</dt><dd id="month"></dd>
+    </dl>
+  </form>
+  <p class="muted">Leave room for phones, calls and downloads in the same home.</p>
+
+  <h2>How it is worked out</h2>
+  <p>Each HD stream is counted at about 10 Mbps and each 4K stream at about 25 Mbps. The speed is what every screen uses at once, never below 25 Mbps for an HD home or 50 Mbps for a home with 4K, rounded up to the next 5 Mbps.</p>
+  <p>Data is the speed the screens use, turned into gigabytes: 1 Mbps for an hour is 0.45 GB. The month is every screen playing for the hours you chose, over 30 days.</p>
+  <p>These are planning figures, not measurements. Real use changes with the stream and the player.</p>
+
+  <footer>
+    <p>Made by <a href="https://iptvplan.ca">IPTV Plan</a>, an IPTV subscription service in Canada. The code is open under the MIT licence on <a href="https://github.com/screenmbps/iptv-speed-calculator">GitHub</a>.</p>
+  </footer>
+</main>
+<script>
+// Same figures and rules as the calculator on iptvplan.ca.
+const HD = 10, UHD = 25, HD_HOME = 25, UHD_HOME = 50, MAX = 5, GB_PER_MBPS_HOUR = 3600 / 8 / 1000
+function speedFor(screens, uhd, hoursADay) {
+  const s = Math.min(Math.max(Math.round(screens), 1), MAX)
+  const k = Math.min(Math.max(Math.round(uhd), 0), s)
+  const use = (s - k) * HD + k * UHD
+  const mbps = Math.ceil(Math.max(use, k > 0 ? UHD_HOME : HD_HOME) / 5) * 5
+  const h = Math.min(Math.max(hoursADay, 0), 24)
+  return { mbps, gbPerHour: Math.round(use * GB_PER_MBPS_HOUR * 10) / 10, gbPerMonth: Math.round(use * GB_PER_MBPS_HOUR * h * 30) }
+}
+// Self-check: fails loudly in the console if the rules above are changed by mistake.
+console.assert(speedFor(1, 0, 3).mbps === 25 && speedFor(1, 0, 3).gbPerMonth === 405, 'HD home')
+console.assert(speedFor(5, 5, 8).mbps === 125 && speedFor(2, 1, 1).gbPerHour === 15.8, '4K home')
+
+const state = { screens: 1, uhd: 0, hours: 3 }
+const fmt = (n) => n.toLocaleString('en-CA', { maximumFractionDigits: 1 })
+function radios(id, values, label) {
+  document.getElementById(id).innerHTML = values.map((v) =>
+    `<label><input type="radio" name="${id}" value="${v}">${label ? label(v) : v}</label>`).join('')
+  document.getElementById(id).addEventListener('change', (e) => { state[id] = Number(e.target.value); render() })
+}
+function render() {
+  state.uhd = Math.min(state.uhd, state.screens)
+  for (const id of ['screens', 'uhd', 'hours'])
+    for (const i of document.querySelectorAll(`#${id} input`)) {
+      i.checked = Number(i.value) === state[id]
+      if (id === 'uhd') i.disabled = Number(i.value) > state.screens
+    }
+  const r = speedFor(state.screens, state.uhd, state.hours)
+  document.getElementById('mbps').textContent = `${r.mbps} Mbps`
+  document.getElementById('hour').textContent = `About ${fmt(r.gbPerHour)} GB with every screen playing`
+  document.getElementById('month').textContent = `About ${fmt(r.gbPerMonth)} GB at ${state.hours} ${state.hours === 1 ? 'hour' : 'hours'} a day, over 30 days`
+}
+radios('screens', [1, 2, 3, 4, 5])
+radios('uhd', [0, 1, 2, 3, 4, 5], (v) => (v === 0 ? 'None' : v))
+radios('hours', [1, 2, 3, 4, 6, 8])
+render()
+</script>
+</body>
+</html>
